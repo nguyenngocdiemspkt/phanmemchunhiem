@@ -6,6 +6,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { plotPos, SEEDS, type Character, type GardenLayout, type PlantState } from "@/lib/garden";
 import type { MapPlot } from "./GardenMap";
+import { Blade, Bush3D, FruitTree3D, OldTree3D, Sway, mix, rand, useLeafMaterial, wiltColor, type FruitKind } from "./trees3d";
 
 /**
  * Vườn lớp 3D, góc nhìn chéo (isometric), phong cách low-poly dựng bằng khối hình học (không dùng ảnh bên ngoài).
@@ -45,16 +46,6 @@ const C = {
   trunk: "#6b3f1d",
   water: "#5fa8f0",
 };
-
-const mix = (a: string, b: string, t: number) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
-/** Màu lá theo độ héo: 1 héo vàng úa, 2 khô nâu */
-const wiltColor = (c: string, wilt: number) => (wilt === 2 ? mix(c, "#8b6b3e", 0.8) : wilt === 1 ? mix(c, "#b5a642", 0.55) : c);
-
-// Hạt giả ngẫu nhiên ổn định theo số
-function rand(n: number) {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
 
 // ---------------- Mặt đất, hàng rào, lối đi ----------------
 
@@ -136,34 +127,9 @@ const Fence = memo(function Fence({ w, h }: { w: number; h: number }) {
 // ---------------- Cảnh vật: cây cổ thụ, ghế đá, ao, bụi hoa ----------------
 
 const OldTree = memo(function OldTree({ x, y }: { x: number; y: number }) {
-  const cx = x + 1;
-  const cz = y + 0.5;
-  const blobs: [number, number, number, number, string][] = [
-    [0, 2.1, 0, 1.05, "#3a7d33"],
-    [-0.7, 1.7, 0.2, 0.75, "#2f6b2a"],
-    [0.7, 1.75, -0.1, 0.8, "#357a30"],
-    [0.1, 2.75, -0.1, 0.7, "#4a9440"],
-    [-0.2, 1.65, -0.6, 0.65, "#2f6b2a"],
-    [0.3, 1.6, 0.65, 0.6, "#3e8636"],
-  ];
   return (
-    <group position={[cx, 0, cz]}>
-      <mesh position={[0, 0.75, 0]} castShadow>
-        <cylinderGeometry args={[0.22, 0.34, 1.5, 7]} />
-        <meshStandardMaterial color={C.trunk} flatShading />
-      </mesh>
-      {[0, 2.1, 4.2].map((a, i) => (
-        <mesh key={i} position={[Math.cos(a) * 0.32, 0.08, Math.sin(a) * 0.32]} rotation-y={-a} castShadow>
-          <boxGeometry args={[0.45, 0.12, 0.14]} />
-          <meshStandardMaterial color={C.trunk} />
-        </mesh>
-      ))}
-      {blobs.map(([bx, by, bz, r, col], i) => (
-        <mesh key={i} position={[bx, by, bz]} castShadow receiveShadow>
-          <icosahedronGeometry args={[r, 0]} />
-          <meshStandardMaterial color={col} flatShading />
-        </mesh>
-      ))}
+    <group position={[x + 1, 0, y + 0.5]}>
+      <OldTree3D seed={x * 7 + y} />
     </group>
   );
 });
@@ -266,10 +232,9 @@ const Decor = memo(function Decor({ layout, plotCount }: { layout: GardenLayout;
     <group>
       {items.map((it, i) =>
         it.kind === 0 ? (
-          <mesh key={i} position={[it.x, 0.18, it.z]} scale={0.8 + rand(it.seed) * 0.4} castShadow>
-            <icosahedronGeometry args={[0.24, 0]} />
-            <meshStandardMaterial color={rand(it.seed + 1) > 0.5 ? "#4d9a3f" : "#5aa84a"} flatShading />
-          </mesh>
+          <group key={i} position={[it.x, 0, it.z]} scale={0.9 + rand(it.seed) * 0.5} rotation-y={rand(it.seed + 2) * 6}>
+            <Bush3D seed={it.seed} color={rand(it.seed + 1) > 0.5 ? "#4d9a3f" : "#5aa84a"} />
+          </group>
         ) : (
           <group key={i} position={[it.x, 0, it.z]}>
             {[0, 1, 2].map((k) => (
@@ -287,140 +252,171 @@ const Decor = memo(function Decor({ layout, plotCount }: { layout: GardenLayout;
 
 // ---------------- Cây của học sinh ----------------
 
-function Leaf({ y, angle, size, color, droop }: { y: number; angle: number; size: number; color: string; droop: number }) {
+/** Hoa nở: hướng dương (cánh dài quanh đĩa hạt), sen (hai tầng cánh khum), hồng (nhiều lớp cánh cuộn) */
+function Bloom({ seed, bloom, center }: { seed: string; bloom: string; center: string }) {
+  const petal = useLeafMaterial(bloom);
+  const petalLight = useLeafMaterial(mix(bloom, "#ffffff", 0.3));
+  const petalDark = useLeafMaterial(mix(bloom, "#000000", 0.18));
+  if (seed === "sunflower")
+    return (
+      <group rotation-x={0.6}>
+        {Array.from({ length: 18 }, (_, k) => (
+          <Blade key={k} angle={(k / 18) * Math.PI * 2} tilt={0.12 + (k % 2) * 0.1} length={0.13} width={0.75} offset={0.045} material={k % 2 ? petal : petalDark} />
+        ))}
+        <mesh position={[0, 0.012, 0]} castShadow>
+          <cylinderGeometry args={[0.055, 0.06, 0.03, 18]} />
+          <meshStandardMaterial color={center} roughness={1} />
+        </mesh>
+        <mesh position={[0, 0.028, 0]} scale={[1, 0.25, 1]}>
+          <sphereGeometry args={[0.045, 14, 8]} />
+          <meshStandardMaterial color={mix(center, "#000000", 0.3)} roughness={1} />
+        </mesh>
+      </group>
+    );
+  if (seed === "lotus")
+    return (
+      <group>
+        {Array.from({ length: 8 }, (_, k) => (
+          <Blade key={k} angle={(k / 8) * Math.PI * 2} tilt={0.55} length={0.13} width={1.5} offset={0.01} material={petal} />
+        ))}
+        {Array.from({ length: 6 }, (_, k) => (
+          <Blade key={`i${k}`} y={0.01} angle={(k / 6) * Math.PI * 2 + 0.4} tilt={1.0} length={0.11} width={1.4} material={petalLight} />
+        ))}
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.03, 0.022, 0.035, 12]} />
+          <meshStandardMaterial color={center} />
+        </mesh>
+      </group>
+    );
+  // hoa hồng: các lớp cánh từ ngoài (xòe) vào trong (cuộn chặt)
   return (
-    <mesh position={[Math.cos(angle) * size * 0.55, y, Math.sin(angle) * size * 0.55]} rotation={[0, -angle, 0.5 + droop]} scale={[size, size * 0.16, size * 0.45]} castShadow>
-      <sphereGeometry args={[0.5, 6, 4]} />
-      <meshStandardMaterial color={color} flatShading />
-    </mesh>
+    <group>
+      {[
+        [6, 0.35, 0.085, 0.015, petalDark],
+        [5, 0.85, 0.075, 0.008, petal],
+        [4, 1.2, 0.06, 0.004, petal],
+        [3, 1.4, 0.045, 0, petalLight],
+      ].map(([n, tilt, len, off, m], layer) =>
+        Array.from({ length: n as number }, (_, k) => (
+          <Blade
+            key={`${layer}-${k}`}
+            y={layer * 0.006}
+            angle={(k / (n as number)) * Math.PI * 2 + layer * 0.7}
+            tilt={tilt as number}
+            length={len as number}
+            width={1.8}
+            offset={off as number}
+            material={m as THREE.Material}
+          />
+        )),
+      )}
+    </group>
   );
 }
 
-const Plant3D = memo(function Plant3D({ seed, state }: { seed: string; state: PlantState }) {
+const Plant3D = memo(function Plant3D({ seed, state, salt }: { seed: string; state: PlantState; salt: number }) {
   const def = SEEDS[seed];
+  const leaf = wiltColor(def?.leaf ?? "#4d7c0f", state.wilt);
+  const leafMat = useLeafMaterial(leaf);
+  const leafMat2 = useLeafMaterial(mix(leaf, "#000000", 0.15));
+  const stemMat = useLeafMaterial(mix(leaf, "#3f6212", 0.4));
   if (!def) return null;
-  const leaf = wiltColor(def.leaf, state.wilt);
-  const droop = state.wilt ? 0.6 : 0;
+  const droop = state.wilt ? 0.5 + state.wilt * 0.25 : 0;
   if (state.phase === "seed") {
     return (
       <group>
-        <mesh position={[0, 0.16, 0]} scale={[1, 0.45, 1]} castShadow>
-          <sphereGeometry args={[0.16, 8, 6]} />
-          <meshStandardMaterial color={C.soilDark} flatShading />
+        <mesh position={[0, 0.14, 0]} scale={[1, 0.4, 1]} castShadow>
+          <sphereGeometry args={[0.16, 16, 10]} />
+          <meshStandardMaterial color={C.soilDark} roughness={1} />
         </mesh>
-        <mesh position={[0.03, 0.23, 0]}>
-          <sphereGeometry args={[0.045, 6, 5]} />
-          <meshStandardMaterial color="#d6b36a" />
+        <mesh position={[0.03, 0.2, 0]} scale={[1, 0.75, 0.8]}>
+          <sphereGeometry args={[0.04, 12, 8]} />
+          <meshStandardMaterial color="#c99a4b" roughness={0.6} />
         </mesh>
+      </group>
+    );
+  }
+  if (state.phase === "sprout") {
+    return (
+      <group position={[0, 0.12, 0]}>
+        <mesh position={[0, 0.06, 0]} material={stemMat}>
+          <cylinderGeometry args={[0.012, 0.016, 0.12, 6]} />
+        </mesh>
+        <Blade y={0.12} angle={0.3} tilt={0.5} length={0.13} width={1.3} material={leafMat} />
+        <Blade y={0.12} angle={0.3 + Math.PI} tilt={0.5} length={0.13} width={1.3} material={leafMat2} />
       </group>
     );
   }
   const leaves = Math.min(state.leaves, 14);
   if (def.kind === "tree") {
-    // Cây thân gỗ: từ mầm → cây non → cây lớn có trái
-    const size = state.phase === "sprout" ? 0.25 : Math.min(1, 0.35 + leaves * 0.06);
-    const trunkH = 0.25 + size * 0.75;
-    const canopyR = 0.12 + size * 0.36;
-    const fruits = Math.min(state.fruits, 12);
+    const size = Math.min(1, 0.35 + leaves * 0.06);
     return (
-      <group rotation-z={droop * 0.25}>
-        <mesh position={[0, 0.12 + trunkH / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.03 + size * 0.03, 0.05 + size * 0.04, trunkH, 6]} />
-          <meshStandardMaterial color={state.wilt === 2 ? "#7a5a3a" : C.trunk} flatShading />
-        </mesh>
-        {state.phase === "sprout" ? (
-          <>
-            <Leaf y={0.12 + trunkH} angle={0.3} size={0.16} color={leaf} droop={droop} />
-            <Leaf y={0.12 + trunkH} angle={Math.PI + 0.3} size={0.16} color={leaf} droop={droop} />
-          </>
-        ) : (
-          <>
-            <mesh position={[0, 0.12 + trunkH + canopyR * 0.6, 0]} castShadow>
-              <icosahedronGeometry args={[canopyR, 0]} />
-              <meshStandardMaterial color={leaf} flatShading />
-            </mesh>
-            <mesh position={[canopyR * 0.5, 0.12 + trunkH + canopyR * 0.3, canopyR * 0.2]} castShadow>
-              <icosahedronGeometry args={[canopyR * 0.7, 0]} />
-              <meshStandardMaterial color={mix(leaf, "#ffffff", 0.08)} flatShading />
-            </mesh>
-            {Array.from({ length: fruits }, (_, i) => {
-              const a = i * 2.4;
-              const yy = 0.12 + trunkH + canopyR * (0.2 + (i % 3) * 0.35);
-              return (
-                <mesh key={i} position={[Math.cos(a) * canopyR * 0.95, yy, Math.sin(a) * canopyR * 0.95]} castShadow>
-                  <sphereGeometry args={[0.055, 8, 6]} />
-                  <meshStandardMaterial color={def.fruit} roughness={0.4} />
-                </mesh>
-              );
-            })}
-          </>
-        )}
+      <group position={[0, 0.1, 0]}>
+        <FruitTree3D kind={seed as FruitKind} leaf={leaf} fruit={def.fruit} size={size} fruits={state.phase === "mature" ? Math.min(state.fruits, 12) : 0} wilt={state.wilt} seed={salt} />
       </group>
     );
   }
-  // Cây hoa: thân mảnh, lá xoắn quanh thân, ra hoa khi trưởng thành
-  const h = state.phase === "sprout" ? 0.18 : Math.min(0.85, 0.25 + leaves * 0.05);
+  // Cây hoa: thân mảnh, lá mọc xen quanh thân, ra hoa khi trưởng thành
+  const h = Math.min(0.85, 0.25 + leaves * 0.05);
+  const nLeaves = Math.min(leaves, 10);
   const blooms = state.phase === "mature" ? Math.min(1 + Math.floor(state.fruits / 2), 4) : 0;
+  const lotus = seed === "lotus";
   return (
-    <group rotation-z={droop * 0.35}>
-      <mesh position={[0, 0.12 + h / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.018, 0.025, h, 5]} />
-        <meshStandardMaterial color={mix(leaf, "#3f6212", 0.3)} />
-      </mesh>
-      {Array.from({ length: state.phase === "sprout" ? 2 : Math.min(leaves, 10) }, (_, i) => (
-        <Leaf key={i} y={0.14 + (h * (i + 1)) / (Math.min(leaves, 10) + 1.5)} angle={i * 2.3} size={0.12 + Math.min(i, 4) * 0.012} color={leaf} droop={droop} />
-      ))}
-      {Array.from({ length: blooms }, (_, i) => {
-        const bx = i === 0 ? 0 : Math.cos(i * 2.1) * 0.16;
-        const bz = i === 0 ? 0 : Math.sin(i * 2.1) * 0.16;
-        const by = 0.12 + h + (i === 0 ? 0.04 : -0.08);
-        const s = i === 0 ? 1 : 0.7;
-        if (seed === "sunflower")
-          return (
-            <group key={i} position={[bx, by, bz]} rotation-x={-0.5} scale={s}>
-              {Array.from({ length: 10 }, (_, k) => (
-                <group key={k} rotation-y={(k / 10) * Math.PI * 2}>
-                  <mesh position={[0.1, 0, 0]} rotation-z={-0.1} scale={[1, 0.25, 0.45]}>
-                    <sphereGeometry args={[0.07, 6, 4]} />
-                    <meshStandardMaterial color={def.bloom} />
-                  </mesh>
-                </group>
-              ))}
-              <mesh scale={[1, 0.4, 1]}>
-                <sphereGeometry args={[0.07, 8, 6]} />
-                <meshStandardMaterial color={def.center} />
+    <group position={[0, 0.12, 0]}>
+      <Sway amount={state.wilt ? 0.02 : 0.04} phase={salt}>
+        <group rotation-z={droop * 0.35}>
+          {lotus ? (
+            // sen: lá tròn to nổi sát mặt luống, cuống hoa mọc thẳng
+            <>
+              <mesh position={[0, 0.005, 0]} rotation-x={-Math.PI / 2}>
+                <circleGeometry args={[0.36, 32]} />
+                <meshStandardMaterial color="#4f9fd6" roughness={0.15} metalness={0.1} />
               </mesh>
-            </group>
-          );
-        if (seed === "lotus")
-          return (
-            <group key={i} position={[bx, by, bz]} scale={s}>
-              {Array.from({ length: 8 }, (_, k) => (
-                <mesh key={k} rotation={[0.5, (k / 8) * Math.PI * 2, 0]} position={[Math.cos((k / 8) * Math.PI * 2) * 0.05, 0.04, Math.sin((k / 8) * Math.PI * 2) * 0.05]}>
-                  <coneGeometry args={[0.05, 0.16, 5]} />
-                  <meshStandardMaterial color={def.bloom} flatShading />
+              {Array.from({ length: Math.max(2, Math.min(5, Math.ceil(nLeaves / 2))) }, (_, i) => (
+                <mesh
+                  key={i}
+                  position={[Math.cos(i * 2.4) * 0.2 * (i ? 1 : 0.4), 0.012 + i * 0.004, Math.sin(i * 2.4) * 0.2 * (i ? 1 : 0.4)]}
+                  rotation={[-Math.PI / 2, 0, i * 1.7]}
+                  material={i % 2 ? leafMat : leafMat2}
+                  receiveShadow
+                >
+                  <circleGeometry args={[0.13 - i * 0.012, 24, 0.25, Math.PI * 2 - 0.5]} />
                 </mesh>
               ))}
-              <mesh position={[0, 0.06, 0]}>
-                <cylinderGeometry args={[0.04, 0.03, 0.04, 8]} />
-                <meshStandardMaterial color={def.center} />
-              </mesh>
-            </group>
-          );
-        // hoa hồng: nụ nhiều lớp
-        return (
-          <group key={i} position={[bx, by, bz]} scale={s}>
-            <mesh>
-              <dodecahedronGeometry args={[0.085, 0]} />
-              <meshStandardMaterial color={def.bloom} flatShading />
-            </mesh>
-            <mesh position={[0, 0.03, 0]}>
-              <dodecahedronGeometry args={[0.05, 0]} />
-              <meshStandardMaterial color={def.center} flatShading />
-            </mesh>
-          </group>
-        );
-      })}
+            </>
+          ) : (
+            Array.from({ length: nLeaves }, (_, i) => (
+              <Blade
+                key={i}
+                y={(h * (i + 1)) / (nLeaves + 1.5)}
+                angle={i * 2.4}
+                tilt={0.35 - droop - i * 0.02}
+                length={0.16 + Math.min(i, 4) * 0.015 - i * 0.008}
+                width={seed === "sunflower" ? 1.9 : 1.2}
+                material={i % 2 ? leafMat : leafMat2}
+              />
+            ))
+          )}
+          <mesh position={[0, h / 2, 0]} material={stemMat} castShadow>
+            <cylinderGeometry args={[0.014, 0.022, h, 8]} />
+          </mesh>
+          {Array.from({ length: blooms }, (_, i) => {
+            const bx = i === 0 ? 0 : Math.cos(i * 2.1) * 0.15;
+            const bz = i === 0 ? 0 : Math.sin(i * 2.1) * 0.15;
+            const by = h + (i === 0 ? 0.02 : -0.1);
+            return (
+              <group key={i} position={[bx, by, bz]} scale={i === 0 ? 1 : 0.72}>
+                {i > 0 && (
+                  <mesh position={[-bx / 2, -0.03, -bz / 2]} rotation={[bz * 3, 0, -bx * 3]} material={stemMat}>
+                    <cylinderGeometry args={[0.008, 0.008, 0.16, 5]} />
+                  </mesh>
+                )}
+                <Bloom seed={seed} bloom={def.bloom} center={def.center} />
+              </group>
+            );
+          })}
+        </group>
+      </Sway>
     </group>
   );
 });
@@ -449,7 +445,7 @@ const Plot = memo(function Plot({ p, mine, near }: { p: MapPlot; mine: boolean; 
       ))}
       {p.seed ? (
         <group scale={1.45}>
-          <Plant3D seed={p.seed} state={p.state} />
+          <Plant3D seed={p.seed} state={p.state} salt={p.plot * 3 + 1} />
         </group>
       ) : null}
       <Html position={[0, 0.02, 0.62]} center zIndexRange={[20, 0]}>
@@ -766,17 +762,17 @@ export default function Garden3D(props: Garden3DProps) {
         orthographic
         shadows
         frameloop={active ? "always" : "never"}
-        dpr={[1, 2]}
+        dpr={typeof window === "undefined" ? 1 : Math.min(2, Math.max(1.5, window.devicePixelRatio))}
         camera={{ position: [center.x + ISO.x, ISO.y, center.z + ISO.z], zoom: baseZoom, near: 0.1, far: 200 }}
-        gl={{ antialias: true, preserveDrawingBuffer: true }}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.NeutralToneMapping }}
         onCreated={({ gl }) => {
           gl.setClearColor(0x000000, 0);
         }}
       >
-        <hemisphereLight args={["#e0f2fe", "#4d7c0f", 0.9]} />
+        <hemisphereLight args={["#eaf6ff", "#5b7f2a", 1.25]} />
         <directionalLight
           position={[center.x + 12, 22, center.z + 6]}
-          intensity={1.6}
+          intensity={2.1}
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-layout.w}
