@@ -19,6 +19,12 @@ import { Person, Plant } from "./Art";
 import { ChatPanel } from "./ChatPanel";
 import { useGardenRealtime } from "./useGardenRealtime";
 import { HEAR_RADIUS, useProximityVoice } from "./useProximityVoice";
+import dynamic from "next/dynamic";
+
+const Garden3D = dynamic(() => import("./Garden3D"), {
+  ssr: false,
+  loading: () => <div className="flex h-[62vh] min-h-[420px] items-center justify-center bg-sky-50 text-sm text-slate-500">Đang tải vườn 3D...</div>,
+});
 
 export type MapPlot = {
   id: string;
@@ -163,6 +169,20 @@ export function GardenMap({
   const [path, setPath] = useState<{ x: number; y: number }[]>([]);
   const [walking, setWalking] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // Chế độ xem 2D/3D, nhớ trên thiết bị
+  const [view, setViewState] = useState<"2d" | "3d">("2d");
+  useEffect(() => {
+    if (localStorage.getItem("vuon-view") === "3d") setViewState("3d");
+  }, []);
+  const setView = (v: "2d" | "3d") => {
+    setViewState(v);
+    localStorage.setItem("vuon-view", v);
+  };
+  // Đã mở 3D một lần thì giữ lại (ẩn và dừng vẽ khi về 2D) để chuyển qua lại nhanh, không phải dựng lại cảnh
+  const [loaded3d, setLoaded3d] = useState(false);
+  useEffect(() => {
+    if (view === "3d") setLoaded3d(true);
+  }, [view]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const posRef = useRef(pos);
@@ -305,8 +325,11 @@ export function GardenMap({
     const svg = svgRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - rect.left) / rect.width) * layout.w);
-    const y = Math.floor(((e.clientY - rect.top) / rect.height) * layout.h);
+    handleTile(Math.floor(((e.clientX - rect.left) / rect.width) * layout.w), Math.floor(((e.clientY - rect.top) / rect.height) * layout.h));
+  }
+
+  /** Bấm vào ô (x, y) trên bản đồ 2D hoặc 3D */
+  function handleTile(x: number, y: number) {
     const plot = plots.find((p) => {
       const pp = plotPos(p.plot);
       return x === pp.x && (y === pp.y || y === pp.y - 1);
@@ -392,6 +415,41 @@ export function GardenMap({
           )}
         </div>
         {voice.error && <p className="text-xs text-amber-700">{voice.error}</p>}
+        <div className="flex justify-end">
+          <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 text-xs" role="group" aria-label="Chế độ xem vườn">
+            {(["2d", "3d"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                aria-pressed={view === v}
+                className={`px-3 py-1 ${view === v ? "bg-teal-700 font-semibold text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              >
+                {v === "2d" ? "2D" : "3D (thử nghiệm)"}
+              </button>
+            ))}
+          </div>
+        </div>
+        {loaded3d && (
+          <div className={`overflow-hidden rounded-2xl border border-emerald-200 shadow-sm ${view === "3d" ? "" : "hidden"}`}>
+            <Garden3D
+              active={view === "3d"}
+              className={className}
+              layout={layout}
+              plots={plots}
+              pos={pos}
+              visibleIds={visible.map((p) => p.id)}
+              meId={meId}
+              walking={walking}
+              nearbyId={nearby?.id ?? null}
+              linked={voice.linked}
+              voiceOn={rt.voiceOn}
+              hearRadius={meId && voice.joined ? HEAR_RADIUS : null}
+              onTile={handleTile}
+            />
+          </div>
+        )}
+        {view === "2d" && (
         <div className="overflow-hidden rounded-2xl border border-emerald-200 shadow-sm">
           <svg
             ref={svgRef}
@@ -643,6 +701,7 @@ export function GardenMap({
             ))}
           </svg>
         </div>
+        )}
 
         {meId && (
           <div className="flex items-center justify-between gap-3">
