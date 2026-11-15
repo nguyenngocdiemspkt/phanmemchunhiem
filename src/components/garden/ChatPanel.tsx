@@ -23,13 +23,16 @@ export function ChatPanel({
 }) {
   const [text, setText] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  // Có tin mới (kể cả khi danh sách đã đủ 200 tin và tin cũ nhất bị bỏ): tự cuộn xuống cuối để thấy tin mới
+  const lastId = messages.at(-1)?.id;
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [lastId]);
 
   return (
     <div
-      className="card flex h-full flex-col p-0 sm:p-0"
+      className="card flex h-[65vh] min-h-[420px] flex-col p-0 sm:p-0 lg:sticky lg:top-4"
       data-testid="chat-panel"
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2">
@@ -42,7 +45,8 @@ export function ChatPanel({
       </div>
       <div
         ref={listRef}
-        className="h-72 flex-1 space-y-2 overflow-y-auto px-4 py-3 text-sm"
+        className="min-h-0 flex-1 space-y-2 overflow-y-scroll overscroll-contain px-4 py-3 text-sm"
+        data-testid="chat-list"
       >
         {messages.length === 0 && (
           <p className="text-slate-400">Chưa có tin nhắn nào.</p>
@@ -57,7 +61,7 @@ export function ChatPanel({
               })}
             </span>
             <div
-              className={`mt-0.5 inline-block max-w-[85%] rounded-2xl px-3 py-1.5 text-left ${m.studentId === meId ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-800"}`}
+              className={`mt-0.5 inline-block max-w-[85%] rounded-2xl px-3 py-1.5 text-left [overflow-wrap:anywhere] ${m.studentId === meId ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-800"}`}
             >
               {m.text}
             </div>

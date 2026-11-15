@@ -150,6 +150,10 @@ export default function StudentDocs() {
             </li>
             <li>Không đi xuyên qua ô đất, cây cổ thụ, ghế đá và ao được.</li>
             <li>
+              Vườn hiển thị dạng <B>3D góc nhìn chéo</B>, khung nhìn đi theo nhân vật của em. Nút <B>＋</B> / <B>－</B> ở góc phải để phóng to, thu nhỏ; nút{" "}
+              <B>Toàn cảnh</B> để xem cả vườn (bấm <B>Theo em</B> để quay về đi theo nhân vật).
+            </li>
+            <li>
               Chỉ bạn <B>đang online</B> mới hiện nhân vật. Bạn không online chỉ còn cây và tên trên luống đất.
             </li>
           </ul>
@@ -161,6 +165,10 @@ export default function StudentDocs() {
           <p>
             Khung <B>Phòng chat của lớp</B> nằm cạnh bản đồ (trên điện thoại thì ở bên dưới). Cả lớp và thầy cô đều đọc được; không có chat riêng. Gõ tin
             nhắn rồi bấm <B>Gửi</B> (tối đa 300 ký tự, không gửi dồn liên tục được).
+          </p>
+          <p>
+            Tin mới nhất nằm <B>dưới cùng</B>; khi có tin mới, khung chat tự cuộn xuống để em thấy ngay. Muốn đọc lại tin cũ thì cuộn lên (lăn chuột hoặc vuốt
+            trong khung chat).
           </p>
           <p>Từ ngữ không phù hợp tự bị che thành ***. Thầy/cô có thể xóa tin nhắn hoặc tạm tắt phòng chat. Tin nhắn tự xóa sau 3 ngày.</p>
         </Sub>

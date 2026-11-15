@@ -406,7 +406,8 @@ export default function TeacherDocs() {
         </Sub>
         <Sub title="Xem vườn">
           <p>
-            Giáo viên xem bản đồ vườn nhưng không có nhân vật, không đi lại. Chỉ học sinh đang online mới hiện nhân vật; em không online chỉ còn cây và tên
+            Vườn hiển thị dạng <B>3D góc nhìn chéo</B>. Giáo viên xem vườn nhưng không có nhân vật, không đi lại: kéo (giữ chuột hoặc vuốt) để di
+            chuyển khung nhìn, nút <B>＋</B> / <B>－</B> để phóng to, thu nhỏ, nút <B>Về giữa</B> để quay về giữa vườn. Chỉ học sinh đang online mới hiện nhân vật; em không online chỉ còn cây và tên
             trên luống đất. Bấm vào ô đất để xem cây và điểm chi tiết của em đó. Bảng bên dưới liệt kê hạt giống, trạng thái cây và điểm vườn của cả lớp.
           </p>
         </Sub>
